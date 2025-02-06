@@ -8,7 +8,7 @@ When initially looking at the btcli, there were many obvious situations where co
 As we were rewriting it, we came across a few places in the original codebase that could be significantly improved regardless of async, so we wrote a synchronous compatible version of the async-substrate-interface with our non-async improvements added. Eventually, we ported basically the entire library as [async-substrate-interface](https://pypi.org/project/async-substrate-interface). Though we built it for use in bittensor, there’s nothing about it that makes it inherently need to be tied to bittensor, and as such any substrate chain should function under it.
 
 ## Goals
-We had a few goals in mind regarding concurrency. I personally believe the correct approach to doing concurrency in Python is through asyncio, but this can involve changing a codebase significantly to achieve desired results. So, we also wanted concurrency available on the synchronous Subtensor object. Take the following example: we have three types of concurrency, two using threading, one with asyncio. Prior to this release, only the new function would work correctly, but more importantly the reuse function would break in an odd way, showing an AttributeError rather than the kind of traceback you can easily debug.  With this rewrite, all three of these are possible (though I still strongly recommend using AsyncSubtensor if you’re writing concurrent code).
+We had a few goals in mind regarding concurrency. I personally believe the correct approach to doing concurrency in Python is through asyncio, but this can involve changing a codebase significantly to achieve desired results. So, we also wanted concurrency available on the synchronous Subtensor object. We initially designed this to work with the `reuse` function below, as well as the other two. However, there were some serious latency/rate-limiting issues, so this functionality has been removed. 
 
 ```python
 import asyncio
@@ -80,6 +80,8 @@ async with AsyncSubtensor() as subtensor:  # `initialize()` setup occurs in here
 There are times at which you may not want to close the connection, which is why the `initialize()` method exists independently of the `__aenter__` method.
 If you do manually initialize, you must `await subtensor.close()` afterward, so as to ensure the websocket connection is closed correctly.
 If the websocket is inactive for 10+ seconds, the connection closes automatically. This is to ensure we do not leave unused connections hanging indefinitely, while allowing the connection to be reused if used repeatedly. If the connection does close, it is automatically reopened on the next call, so this is not something the user needs to worry about.
+
+3. Use `with` for your Subtensor object to ensure proper websocket closing after your calls have been made, similar to tip #2 above. Likewise you can also use `.close()` if that's easier for you.
 
 ## Differences From py-substrate-interface
 
